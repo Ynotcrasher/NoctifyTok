@@ -7,18 +7,24 @@
 <title>NoctifyTok</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="app-mode collapsed">
 <header>
-  <div class="brand"><div class="mark" aria-hidden="true">◒</div><div><h1>Noctify<span>Tok</span></h1><p>DESKTOP LAB · <span id="version">0.1.0</span></p></div></div>
+  <div class="brand"><div class="mark" aria-hidden="true">◒</div><div class="brand-text"><h1>Noctify<span>Tok</span></h1><p>DESKTOP LAB · <span id="version">0.2.0</span></p></div></div>
   <div class="navigation" aria-label="Навигация">
-    <button id="back" title="Назад" aria-label="Назад">←</button><button id="forward" title="Вперёд" aria-label="Вперёд">→</button><button id="reload" title="Обновить" aria-label="Обновить">↻</button>
-    <button id="home" class="home-button" title="Главная">Главная</button>
+    <button id="home" class="home-button" title="Главная" aria-label="Главная"><span class="glyph">⌂</span><span class="button-label">Главная</span></button>
+    <button id="back" title="Назад" aria-label="Назад"><span class="glyph">←</span></button>
+    <button id="forward" title="Вперёд" aria-label="Вперёд"><span class="glyph">→</span></button>
+    <button id="reload" title="Обновить" aria-label="Обновить"><span class="glyph">↻</span></button>
   </div>
   <div class="address"><span class="dot" id="state-dot"></span><span id="page">www.tiktok.com</span></div>
-  <button id="panel" class="panel-button" aria-expanded="true">⚙ Настройки</button>
+  <div class="view-actions">
+    <button id="mode" title="Сменить вид · F10" aria-label="Сменить вид"><span class="glyph">▣</span><span class="button-label">Вид</span></button>
+    <button id="fullscreen" title="Полноэкранный режим · F11 / Esc" aria-label="Полноэкранный режим"><span class="glyph">⛶</span><span class="button-label">На весь экран</span></button>
+    <button id="panel" title="Настройки · Ctrl+," aria-label="Настройки" aria-expanded="false"><span class="glyph">⚙</span><span class="button-label">Настройки</span></button>
+  </div>
 </header>
 <aside id="sidebar">
-  <div class="intro"><span class="section-title">СОЕДИНЕНИЕ</span><strong id="network">Инициализация</strong><span id="proxy">—</span></div>
+  <div class="settings-heading"><h2>Настройки</h2><button id="close-panel" title="Закрыть настройки" aria-label="Закрыть настройки">×</button></div><div class="intro"><span class="section-title">СОЕДИНЕНИЕ</span><strong id="network">Инициализация</strong><span id="proxy">—</span></div>
   <div class="error" id="error" hidden></div>
   <form id="settings">
     <h2>Профиль клиента</h2>

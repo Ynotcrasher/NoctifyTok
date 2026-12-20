@@ -4,3 +4,35 @@ header{height:70px;display:flex;align-items:center;gap:14px;padding:0 18px;borde
 aside{position:absolute;top:70px;bottom:28px;left:0;width:300px;padding:16px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;scrollbar-color:#3a4155 transparent}.intro{background:#202536;border:1px solid #363d53;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:5px}.section-title{font-size:10px;letter-spacing:1.4px;color:var(--accent);font-weight:600}.intro strong{font-size:17px}.intro>span:last-child{font-size:12px;color:var(--muted)}h2{font-size:14px;margin:19px 0 11px;letter-spacing:-.15px}label:not(.toggle){display:block;font-size:12px;color:#c5ccda;margin:10px 0 5px}select{width:100%;height:34px;border:1px solid #373e51;border-radius:7px;background:#1c2130;color:#e8eaf2;padding:0 9px}.hint{font-size:11px;color:var(--muted);line-height:1.45;margin:7px 0}.toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:11px 0}.toggle strong{display:block;font-size:12px;font-weight:550}.toggle small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.toggle input{appearance:none;flex:none;width:36px;height:20px;margin:0;border-radius:20px;background:#41495d;position:relative;cursor:pointer}.toggle input:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;background:#c8cdde;border-radius:50%;transition:transform .15s}.toggle input:checked{background:#a798ec}.toggle input:checked:after{transform:translateX(16px);background:#19162a}.primary,.secondary{width:100%;margin-top:7px}.primary{color:#1a1530;background:#b9a9ff;border-color:#b9a9ff;font-weight:650}.primary:hover{color:#1a1530;background:#d3c8ff}.secondary{background:transparent}.section-head{display:flex;align-items:center;justify-content:space-between;margin-top:6px;border-top:1px solid var(--line)}.section-head h2{margin-bottom:5px}.text-button{padding:0 3px;border:0;background:transparent;color:var(--muted);font-size:11px;min-height:27px}.text-button:hover{background:transparent;color:var(--fg)}.logs{height:116px;overflow:auto;background:#11141c;border:1px solid #2b3143;border-radius:8px;padding:8px;scrollbar-color:#3a4155 transparent;font-family:Consolas,monospace;font-size:10px;line-height:1.6}.log-row{overflow-wrap:anywhere;border-bottom:1px solid #222735;padding:3px 0}.log-meta{color:#9aa8be}.log-good{color:var(--green)}.log-bad{color:var(--warn)}.empty{color:var(--muted)}.reset{display:block;margin:7px 0 0 auto;color:#e69c9c}.error,#feedback{font-size:11px;line-height:1.5}.error{color:var(--warn);padding:10px;border:1px solid #68404d;background:#31232d;border-radius:8px;margin-top:10px}#feedback{margin:7px 0 0;color:var(--accent)}
 main{position:absolute;left:300px;right:0;top:70px;bottom:28px;display:grid;place-items:center;background:#111217}.placeholder{text-align:center;color:var(--muted)}.placeholder .mark{margin:auto}.placeholder h2{color:var(--fg)}footer{height:28px;position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:0 15px;gap:12px;color:var(--muted);font-size:11px;background:#11141c;border-top:1px solid var(--line)}body.collapsed aside{display:none}body.collapsed main{left:0}[hidden]{display:none!important}
 @media(max-width:1050px){header{gap:8px;padding:0 12px}.brand{min-width:180px}.brand h1{font-size:18px}.brand p{font-size:8px}.home-button{display:none}footer>span:last-child{font-size:10px}}
+
+/* Noctify app chrome: a quiet navigation rail, with a separate settings drawer.
+   The web content stays isolated in its native Electron view. */
+:root{--rail:64px;--panel-width:300px;--chrome:#11131a}
+.glyph{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:20px;min-width:20px}
+.view-actions,.navigation{display:flex;align-items:center;gap:6px}
+.view-actions button,.home-button{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.settings-heading h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.4px}
+.settings-heading button{font-size:22px;border:none;background:transparent;padding:0 8px;min-height:28px}
+.app-mode header{position:absolute;inset:0 auto 0 0;width:var(--rail);height:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:20px;padding:14px 0 12px;border:0;border-right:1px solid #252935;background:var(--chrome)}
+.app-mode .brand{min-width:0;display:block}
+.app-mode .brand-text,.app-mode .button-label,.app-mode .address #page{display:none}
+.app-mode .mark{width:37px;height:37px;border-radius:12px}
+.app-mode .navigation,.app-mode .view-actions{display:flex;flex-direction:column;gap:7px;width:100%;align-items:center}
+.app-mode header button{width:40px;height:40px;min-height:40px;border-radius:12px;border:1px solid transparent;background:transparent;padding:0;color:#a6afc0;display:grid;place-items:center}
+.app-mode header button:hover,.app-mode header button[aria-expanded=true]{background:#252738;color:#eae5ff;border-color:#393c53}
+.app-mode #home{background:#24253b;color:#c5b7ff;border-color:#35364f}
+.app-mode .address{flex:none;padding:0;margin-top:auto;border:none;background:none;min-width:0;display:grid;place-items:center}
+.app-mode .view-actions{gap:5px}
+.app-mode aside{left:var(--rail);top:0;bottom:0;background:#171a24}
+.app-mode main{left:calc(var(--rail) + var(--panel-width));top:0;bottom:0}
+.app-mode.collapsed main{left:var(--rail)}
+.app-mode footer{display:none}
+.web-mode header{gap:12px}
+.web-mode .brand{min-width:0;flex-shrink:0}
+.web-mode .navigation{flex-shrink:0}
+.web-mode .address{min-width:64px}
+.web-mode .view-actions{flex-shrink:0}
+.fullscreen header,.fullscreen aside,.fullscreen footer{display:none!important}
+.fullscreen main{inset:0!important}
+@media(max-width:1050px){.web-mode .button-label{display:none}.web-mode .brand{min-width:175px}.web-mode .home-button{display:flex}}

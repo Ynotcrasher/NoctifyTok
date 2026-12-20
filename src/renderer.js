@@ -1,7 +1,7 @@
 'use strict';
 const api=window.noctify;
 const el=id=>document.getElementById(id);
-let open=true, entries=0;
+let entries=0;
 function text(id,value){el(id).textContent=value??'';}
 function status(data){
   text('network',data.network);text('proxy',data.proxy);text('page',data.page);
@@ -35,7 +35,20 @@ function fill(data){
   el('restart').hidden=c.disableQuic===data.quicAtLaunch;
 }
 for(const command of ['home','back','forward','reload'])el(command).addEventListener('click',()=>api.navigate(command));
-el('panel').addEventListener('click',async()=>{open=await api.panel(!open);document.body.classList.toggle('collapsed',!open);el('panel').setAttribute('aria-expanded',String(open));});
+function renderPresentation(data){
+  document.body.classList.toggle('app-mode',data.mode==='app');
+  document.body.classList.toggle('web-mode',data.mode==='web');
+  document.body.classList.toggle('collapsed',!data.panel);
+  document.body.classList.toggle('fullscreen',data.fullscreen);
+  el('panel').setAttribute('aria-expanded',String(data.panel));
+  el('mode').setAttribute('aria-pressed',String(data.mode==='app'));
+  el('mode').title=data.mode==='app'?'Веб-интерфейс · F10':'Режим приложения · F10';
+  el('fullscreen').setAttribute('aria-pressed',String(data.fullscreen));
+}
+for(const [id,action] of [['panel','settings'],['close-panel','settings'],['mode','mode'],['fullscreen','fullscreen']]){
+  el(id).addEventListener('click',async()=>renderPresentation(await api.presentation(action)));
+}
+api.onPresentation(renderPresentation);
 el('settings').addEventListener('submit',async e=>{
   e.preventDefault();el('apply').disabled=true;text('feedback','Применяем…');
   try{
@@ -50,4 +63,4 @@ el('clear').onclick=()=>api.clearLog();
 el('export').onclick=async()=>{try{const result=await api.exportLog();if(result.saved)text('feedback','Журнал сохранён.');}catch{text('feedback','Не удалось сохранить журнал.');}};
 el('reset-session').onclick=()=>api.resetSession();
 api.onStatus(status);api.onLog(addLog);api.onResetLog(clearLogs);
-api.snapshot().then(data=>{text('version',data.version);fill(data);status(data.status);clearLogs();data.logs.forEach(addLog);});
+api.snapshot().then(data=>{text('version',data.version);fill(data);status(data.status);renderPresentation(data.presentation);clearLogs();data.logs.forEach(addLog);});

@@ -4,6 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { DEFAULTS, PROFILES, LANGUAGES, readConfig, writeConfig, normalize, chromiumDns } = require('./config.cjs');
 const { isMediaHost, createCdnRelay } = require('./network.cjs');
+const {readPresentation,savePresentation,contentBounds,keyboardAction}=require('./presentation.cjs');
 
 const HOME='https://www.tiktok.com/';
 const SMOKE=process.argv.includes('--smoke');
@@ -25,7 +26,9 @@ let cfg=readConfig(configFile);
 const quicAtLaunch=cfg.disableQuic;
 if(quicAtLaunch) app.commandLine.appendSwitch('disable-quic');
 if(SMOKE) app.disableHardwareAcceleration();
-let win, view, ses, relay, busy=false, quitting=false, panelOpen=true;
+let win, view, ses, relay, busy=false, quitting=false, htmlFullscreen=false;
+const presentationFile=path.join(app.getPath('userData'),'presentation.json');
+let presentation=SMOKE?{mode:'app',panel:false}:readPresentation(presentationFile);
 const logs=[];
 let status={state:'starting',network:'Инициализация',proxy:'—',page:'www.tiktok.com',error:''};
 
@@ -43,11 +46,49 @@ function allowedNavigation(raw) {
       ['accounts.google.com','appleid.apple.com','www.facebook.com'].includes(u.hostname));
   }catch{return false;}
 }
+function presentationState(){
+  return {...presentation,fullscreen:Boolean(win&&!win.isDestroyed()&&(win.isFullScreen()||htmlFullscreen))};
+}
 function layout(){
   if(!win || !view || win.isDestroyed())return;
   const [width,height]=win.getContentSize();
-  const top=70, left=panelOpen?300:0, footer=28;
-  view.setBounds({x:left,y:top,width:Math.max(1,width-left),height:Math.max(1,height-top-footer)});
+  view.setBounds(contentBounds(width,height,presentationState()));
+}
+function syncPresentation(){layout();send('presentation',presentationState());}
+function setPresentation(patch){
+  presentation={...presentation,...patch};
+  if(!SMOKE){
+    try{savePresentation(presentationFile,presentation);}catch{log({kind:'ui',status:'Не удалось сохранить вид окна'});}
+  }
+  syncPresentation();
+  return presentationState();
+}
+function handlePresentationAction(action){
+  if(!win||win.isDestroyed())return presentationState();
+  const state=presentationState();
+  if(action==='fullscreen' || (action==='exit-fullscreen'&&state.fullscreen)){
+    if(htmlFullscreen){
+      // Exit site-requested fullscreen without suppressing the web application's own API.
+      view.webContents.executeJavaScript('document.fullscreenElement ? document.exitFullscreen() : Promise.resolve()').catch(()=>{});
+      htmlFullscreen=false;
+    }
+    win.setFullScreen(action==='fullscreen'?!state.fullscreen:false);
+    syncPresentation();
+    if(view&&!view.webContents.isDestroyed())view.webContents.focus();
+  } else if(action==='settings'&&!state.fullscreen){
+    setPresentation({panel:!presentation.panel});
+    if(presentation.panel)win.webContents.focus();
+    else view.webContents.focus();
+  } else if(action==='mode'&&!state.fullscreen){
+    setPresentation({mode:presentation.mode==='web'?'app':'web'});
+  }
+  return presentationState();
+}
+function wireKeyboard(wc){
+  wc.on('before-input-event',(event,input)=>{
+    const action=keyboardAction(input,presentationState().fullscreen);
+    if(action){event.preventDefault();handlePresentationAction(action);}
+  });
 }
 function webGuards(wc) {
   wc.on('will-navigate',(e,url)=>{if(!allowedNavigation(url))e.preventDefault();});
@@ -106,7 +147,7 @@ async function configureNetwork() {
   await step('clear DNS cache',()=>ses.clearHostResolverCache());
   updateStatus({state:'ready'});
 }
-function snapshot(){return {cfg,status,logs:logs.slice(),quicAtLaunch,profiles:Object.entries(PROFILES).map(([id,p])=>({id,...p})),languages:LANGUAGES,version:app.getVersion()};}
+function snapshot(){return {cfg,status,presentation:presentationState(),logs:logs.slice(),quicAtLaunch,profiles:Object.entries(PROFILES).map(([id,p])=>({id,...p})),languages:LANGUAGES,version:app.getVersion()};}
 function loadHome(){view.webContents.loadURL(HOME).catch(()=>{});}
 function reload(){const current=view.webContents.getURL(); if(allowedNavigation(current))view.webContents.reload();else loadHome();}
 function showPage(){
@@ -127,7 +168,7 @@ function wireIPC(){
     if(command==='forward'&&wc.navigationHistory.canGoForward())wc.navigationHistory.goForward();
     if(command==='stop')wc.stop();
   });
-  handle('panel',open=>{panelOpen=open===true;layout();return panelOpen;});
+  handle('presentation',action=>handlePresentationAction(action));
   handle('save',async input=>{
     if(busy)return {ok:false,error:'Настройки уже применяются.'};
     busy=true;
@@ -185,8 +226,14 @@ async function start(){
   webGuards(view.webContents);
   win.contentView.addChildView(view);layout();
   win.on('resize',layout);
+  win.on('enter-full-screen',syncPresentation);
+  win.on('leave-full-screen',syncPresentation);
+  wireKeyboard(win.webContents);
+  wireKeyboard(view.webContents);
   win.on('closed',()=>{if(view&&!view.webContents.isDestroyed())view.webContents.close();view=null;win=null;});
   const wc=view.webContents;
+  wc.on('enter-html-full-screen',()=>{htmlFullscreen=true;syncPresentation();});
+  wc.on('leave-html-full-screen',()=>{htmlFullscreen=false;syncPresentation();});
   wc.on('did-start-loading',()=>updateStatus({state:'loading'}));
   wc.on('did-stop-loading',()=>{if(status.state!=='error')updateStatus({state:'ready'});showPage();});
   wc.on('did-navigate',showPage);wc.on('did-navigate-in-page',showPage);
@@ -209,6 +256,32 @@ async function start(){
     if(cfg.smartCdn && quicAtLaunch && (!relay||!status.proxy.includes('CDN')))throw new Error('CDN relay failed smoke check');
     const ui=await step('renderer IPC',()=>win.webContents.executeJavaScript('window.noctify.snapshot().then(s => ({version:s.version, state:s.status.state, profile:s.cfg.profile}))'));
     if(ui.version!==app.getVersion()||ui.state!=='ready'||ui.profile!==cfg.profile)throw new Error('Shell IPC snapshot mismatch');
+    const before=view.getBounds();
+    if(before.x!==64||before.y!==0)throw new Error('App mode bounds mismatch');
+    await step('test settings panel',()=>win.webContents.executeJavaScript("window.noctify.presentation('settings')"));
+    if(view.getBounds().x!==364)throw new Error('Settings panel bounds mismatch');
+    await step('test web mode',()=>win.webContents.executeJavaScript("window.noctify.presentation('mode')"));
+    if(view.getBounds().x!==300||view.getBounds().y!==70)throw new Error('Web mode bounds mismatch');
+    await step('restore app mode',()=>win.webContents.executeJavaScript("(async()=>{await window.noctify.presentation('mode');await window.noctify.presentation('settings')})()"));
+    if(view.getBounds().x!==64||view.getBounds().y!==0)throw new Error('Restore app mode bounds mismatch');
+    // Native window transitions require a visible desktop; the Windows package
+    // is exercised here, while headless runs cover bounds in unit tests.
+    if(process.platform==='win32')await step('test fullscreen toggle',async()=>{
+      win.show();
+      win.focus();
+      await win.webContents.executeJavaScript("document.getElementById('fullscreen').click()");
+      // On some platforms the native transition completes asynchronously.
+      for(let attempt=0;attempt<30&&!win.isFullScreen();attempt++)await new Promise(r=>setTimeout(r,50));
+      if(!win.isFullScreen())throw new Error('Native fullscreen did not activate');
+      const [width,height]=win.getContentSize();
+      const bounds=view.getBounds();
+      if(bounds.x!==0||bounds.y!==0||bounds.width!==width||bounds.height!==height)throw new Error('Fullscreen bounds mismatch');
+      wc.focus();
+      wc.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+      for(let attempt=0;attempt<30&&win.isFullScreen();attempt++)await new Promise(r=>setTimeout(r,50));
+      if(win.isFullScreen())throw new Error('Escape did not exit fullscreen');
+      if(view.getBounds().x!==64||view.getBounds().y!==0)throw new Error('Fullscreen restore bounds mismatch');
+    });
     const timezone=await step('verify view timezone',()=>wc.executeJavaScript('Intl.DateTimeFormat().resolvedOptions().timeZone'));
     if(PROFILES[cfg.profile].timezone && timezone!==PROFILES[cfg.profile].timezone)throw new Error('Timezone mismatch: '+timezone);
     if(relay){await step('close relay',()=>relay.close());relay=null;}
