@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>NoctifyTok</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark" aria-hidden="true">◒</div><div><h1>Noctify<span>Tok</span></h1><p>DESKTOP LAB · <span id="version">0.1.0</span></p></div></div>
+  <div class="navigation" aria-label="Навигация">
+    <button id="back" title="Назад" aria-label="Назад">←</button><button id="forward" title="Вперёд" aria-label="Вперёд">→</button><button id="reload" title="Обновить" aria-label="Обновить">↻</button>
+    <button id="home" class="home-button" title="Главная">Главная</button>
+  </div>
+  <div class="address"><span class="dot" id="state-dot"></span><span id="page">www.tiktok.com</span></div>
+  <button id="panel" class="panel-button" aria-expanded="true">⚙ Настройки</button>
+</header>
+<aside id="sidebar">
+  <div class="intro"><span class="section-title">СОЕДИНЕНИЕ</span><strong id="network">Инициализация</strong><span id="proxy">—</span></div>
+  <div class="error" id="error" hidden></div>
+  <form id="settings">
+    <h2>Профиль клиента</h2>
+    <label for="profile">Часовой пояс</label><select id="profile"></select>
+    <label for="language">Язык браузера</label><select id="language"></select>
+    <p class="hint">Не меняет страну аккаунта или внешний IP.</p>
+    <h2>Сеть</h2>
+    <label for="dns">DNS</label>
+    <select id="dns"><option value="auto">Авто · Google + Cloudflare</option><option value="google">Google DoH</option><option value="cloudflare">Cloudflare DoH</option><option value="system">Системный</option></select>
+    <label class="toggle"><div><strong>Умный CDN</strong><small>Прямой выбор доступного IP</small></div><input id="smartCdn" type="checkbox"></label>
+    <label class="toggle"><div><strong>Отключить QUIC</strong><small>TCP вместо HTTP/3</small></div><input id="disableQuic" type="checkbox"></label>
+    <button class="primary" type="submit" id="apply">Применить и обновить</button>
+    <button class="secondary" type="button" id="restart" hidden>Перезапустить приложение</button>
+    <p id="feedback" aria-live="polite"></p>
+  </form>
+  <section class="diagnostics">
+    <div class="section-head"><h2>Диагностика</h2><button id="clear" class="text-button">Очистить</button></div>
+    <p class="hint">Только домены, коды ответа и задержки. Без cookies и ссылок на видео.</p>
+    <div id="logs" class="logs" role="log" aria-live="off"><span class="empty">Ожидание запросов…</span></div>
+    <button id="export" class="secondary">Сохранить журнал</button>
+    <button id="reset-session" class="text-button reset">Сбросить сессию</button>
+  </section>
+</aside>
+<main><div class="placeholder"><span class="mark">◒</span><h2>Запуск клиента</h2><p>Открывается веб-версия TikTok</p></div></main>
+<footer><span id="bottom-state">Подключение…</span><span>Экспериментальная сборка · Прямое подключение, без внешнего прокси</span></footer>
+<script src="renderer.js"></script>
+</body></html>

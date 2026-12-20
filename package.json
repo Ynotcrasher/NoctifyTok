@@ -1,0 +1,19 @@
+{
+  "name": "noctifytok",
+  "version": "0.1.0",
+  "description": "Experimental standalone TikTok desktop browser with local DNS and CDN diagnostics",
+  "private": true,
+  "author": "Ynotcrasher",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.cjs",
+    "check": "node scripts/check.cjs && npm test",
+    "build:win": "electron-packager . NoctifyTok --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --ignore=^/tests --ignore=^/scripts"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
