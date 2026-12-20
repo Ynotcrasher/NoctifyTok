@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">NoctifyTok</title>
+  <desc id="desc">Independent desktop client. An illuminated crescent on a midnight background.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#18182d"/><stop offset="1" stop-color="#0b0c13"/></linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5ddff"/><stop offset="1" stop-color="#a08bf1"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#8f75ed" stop-opacity=".22"/><stop offset="1" stop-color="#8f75ed" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="1278" height="318" rx="32" fill="url(#bg)" stroke="#33304a" stroke-width="2"/>
+  <ellipse cx="198" cy="158" rx="220" ry="155" fill="url(#glow)"/>
+  <circle cx="208" cy="160" r="95" fill="#141525" stroke="#41395e" stroke-width="1.5"/>
+  <path d="M225 92a72 72 0 1 0 51 115a67 67 0 0 1-51-115Z" fill="url(#moon)"/>
+  <path d="M266 99v30m-15-15h30" fill="none" stroke="#c7b9ff" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="342" y="104" fill="#a89bcf" font-family="Segoe UI,Arial,sans-serif" font-size="17" letter-spacing="4">NOCTIFY STUDIO / DESKTOP</text>
+  <text x="337" y="185" fill="#f2effc" font-family="Segoe UI,Arial,sans-serif" font-size="80" font-weight="700" letter-spacing="-3">Noctify<tspan fill="#c6b7ff">Tok</tspan></text>
+  <text x="344" y="227" fill="#a6a6b9" font-family="Segoe UI,Arial,sans-serif" font-size="24">A quieter way to watch.</text>
+  <path d="M1040 0v320M1120 0v320M1200 0v320M960 80h320M960 160h320M960 240h320" stroke="#cbc0ff" opacity=".045" fill="none"/>
+  <circle cx="1120" cy="160" r="62" stroke="#a990ea" opacity=".18" fill="none"/><circle cx="1120" cy="160" r="92" stroke="#a990ea" opacity=".11" fill="none"/>
+</svg>
