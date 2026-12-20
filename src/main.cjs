@@ -6,10 +6,25 @@ const { DEFAULTS, PROFILES, LANGUAGES, readConfig, writeConfig, normalize, chrom
 const { isMediaHost, createCdnRelay } = require('./network.cjs');
 
 const HOME='https://www.tiktok.com/';
+const SMOKE=process.argv.includes('--smoke');
+function trace(message){if(SMOKE)console.log('[smoke] '+message);}
+async function step(name, work, ms=12000){
+  trace('begin '+name);
+  let timer;
+  try {
+    const value=await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error(name+' timed out after '+ms+' ms')),ms);
+    })]);
+    trace('ok '+name);
+    return value;
+  } finally {clearTimeout(timer);}
+}
+trace('main entered');
 const configFile=path.join(app.getPath('userData'),'network-profile.json');
 let cfg=readConfig(configFile);
 const quicAtLaunch=cfg.disableQuic;
 if(quicAtLaunch) app.commandLine.appendSwitch('disable-quic');
+if(SMOKE) app.disableHardwareAcceleration();
 let win, view, ses, relay, busy=false, quitting=false, panelOpen=true;
 const logs=[];
 let status={state:'starting',network:'Инициализация',proxy:'—',page:'www.tiktok.com',error:''};
@@ -53,28 +68,33 @@ async function setLocale(wc) {
   wc.setUserAgent(ua);
   try{
     if(!wc.debugger.isAttached())wc.debugger.attach('1.3');
-    await wc.debugger.sendCommand('Emulation.setLocaleOverride',{locale:lang.replace('-','_')});
-    await wc.debugger.sendCommand('Emulation.setTimezoneOverride',{timezoneId:PROFILES[cfg.profile].timezone||''});
-  }catch { log({kind:'profile',status:'Часовой пояс / locale не применились'}); }
+    await step('locale override',()=>wc.debugger.sendCommand('Emulation.setLocaleOverride',{locale:lang.replace('-','_')}));
+    await step('timezone override',()=>wc.debugger.sendCommand('Emulation.setTimezoneOverride',{timezoneId:PROFILES[cfg.profile].timezone||''}));
+  }catch(err) {
+    log({kind:'profile',status:'Часовой пояс / locale не применились'});
+    if(wc.debugger.isAttached())wc.debugger.detach();
+    if(SMOKE)throw err;
+  }
 }
 async function configureNetwork() {
   updateStatus({state:'starting',network:'Настройка DNS…',error:''});
   app.configureHostResolver(chromiumDns(cfg));
-  await ses.setProxy({mode:'direct'});
-  await ses.closeAllConnections();
+  await step('direct proxy',()=>ses.setProxy({mode:'direct'}));
+  await step('close connections',()=>ses.closeAllConnections());
   if(relay){await relay.close();relay=null;}
-  await ses.clearHostResolverCache();
+  await step('clear DNS cache',()=>ses.clearHostResolverCache());
   if(cfg.smartCdn && quicAtLaunch) {
     try {
       relay=await createCdnRelay({mode:cfg.dns,log});
-      await ses.setProxy({mode:'pac_script',pacScript:relay.pacUrl});
-      const route=await ses.resolveProxy('https://v16.tiktokcdn.com/example.mp4');
-      const mainRoute=await ses.resolveProxy(HOME);
+      await step('install PAC',()=>ses.setProxy({mode:'pac_script',pacScript:relay.pacUrl}));
+      const route=await step('resolve CDN PAC',()=>ses.resolveProxy('https://v16.tiktokcdn.com/example.mp4'));
+      const mainRoute=await step('resolve main PAC',()=>ses.resolveProxy(HOME));
       if(!route.includes('127.0.0.1:'+relay.port) || mainRoute!=='DIRECT') throw new Error('PAC verification failed');
       updateStatus({proxy:'Локальный CDN-ретранслятор',network:'DNS + CDN'});
       log({kind:'network',status:'Локальная маршрутизация CDN проверена'});
-    }catch{
-      await ses.setProxy({mode:'direct'});
+    }catch(err){
+      trace('PAC failed: '+err.message);
+      await step('direct proxy',()=>ses.setProxy({mode:'direct'}));
       if(relay){await relay.close();relay=null;}
       updateStatus({proxy:'Прямое соединение',network:'DNS',error:'CDN-режим не запустился; оставлен прямой доступ.'});
       log({kind:'network',status:'PAC недоступен, прямой режим'});
@@ -83,7 +103,7 @@ async function configureNetwork() {
     updateStatus({proxy:'Прямое соединение',network:cfg.dns==='system'?'Системный DNS':'DNS-over-HTTPS'});
     if(cfg.smartCdn && !quicAtLaunch)updateStatus({error:'Для CDN-режима нужен выключенный QUIC. Перезапусти приложение.'});
   }
-  await ses.clearHostResolverCache();
+  await step('clear DNS cache',()=>ses.clearHostResolverCache());
   updateStatus({state:'ready'});
 }
 function snapshot(){return {cfg,status,logs:logs.slice(),quicAtLaunch,profiles:Object.entries(PROFILES).map(([id,p])=>({id,...p})),languages:LANGUAGES,version:app.getVersion()};}
@@ -134,11 +154,12 @@ function wireIPC(){
     const result=await dialog.showMessageBox(win,{type:'warning',title:'Очистить сессию?',message:'Будут удалены cookies, кэш и локальная авторизация TikTok.',buttons:['Отмена','Очистить'],defaultId:0,cancelId:0});
     if(result.response!==1)return {ok:false};
     view.webContents.stop();
-    await ses.clearStorageData();await ses.clearCache();await ses.closeAllConnections();loadHome();
+    await ses.clearStorageData();await ses.clearCache();await step('close connections',()=>ses.closeAllConnections());loadHome();
     log({kind:'network',status:'Сессия очищена'});return {ok:true};
   });
 }
 async function start(){
+  trace('app ready');
   ses=session.fromPartition('persist:noctifytok-v1');
   ses.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   ses.setPermissionCheckHandler(()=>false);
@@ -153,7 +174,7 @@ async function start(){
     const host=safeHost(details.url);
     if(isMediaHost(host)||details.resourceType==='mainFrame')log({kind:'http',host,status:String(details.error).replace(/[^A-Z0-9_:]/gi,'').slice(0,100)});
   });
-  win=new BrowserWindow({width:1320,height:840,minWidth:900,minHeight:580,title:'NoctifyTok',backgroundColor:'#101219',autoHideMenuBar:true,
+  win=new BrowserWindow({show:!SMOKE,width:1320,height:840,minWidth:900,minHeight:580,title:'NoctifyTok',backgroundColor:'#101219',autoHideMenuBar:true,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
   win.removeMenu();
   win.webContents.on('will-navigate',e=>e.preventDefault());
@@ -176,13 +197,21 @@ async function start(){
   });
   wc.on('render-process-gone',()=>updateStatus({state:'error',error:'Процесс страницы завершился. Нажми обновить.'}));
   wireIPC();
-  await win.loadFile(path.join(__dirname,'index.html'));
+  await step('shell load',()=>win.loadFile(path.join(__dirname,'index.html')));
+  // A new WebContentsView does not necessarily have a renderer target.
+  // Initialize one locally before sending CDP Emulation commands.
+  await step('initialize view',()=>wc.loadURL('about:blank'));
   await configureNetwork();await setLocale(wc);
-  if(process.argv.includes('--smoke')) {
+  if(SMOKE) {
     if(!win||!view||!ses)throw new Error('Missing app component');
-    const actual=await ses.resolveProxy('https://www.tiktok.com/');
+    const actual=await step('check main route',()=>ses.resolveProxy('https://www.tiktok.com/'));
     if(actual!=='DIRECT')throw new Error('Main site is not direct');
     if(cfg.smartCdn && quicAtLaunch && (!relay||!status.proxy.includes('CDN')))throw new Error('CDN relay failed smoke check');
+    const ui=await step('renderer IPC',()=>win.webContents.executeJavaScript('window.noctify.snapshot().then(s => ({version:s.version, state:s.status.state, profile:s.cfg.profile}))'));
+    if(ui.version!==app.getVersion()||ui.state!=='ready'||ui.profile!==cfg.profile)throw new Error('Shell IPC snapshot mismatch');
+    const timezone=await step('verify view timezone',()=>wc.executeJavaScript('Intl.DateTimeFormat().resolvedOptions().timeZone'));
+    if(PROFILES[cfg.profile].timezone && timezone!==PROFILES[cfg.profile].timezone)throw new Error('Timezone mismatch: '+timezone);
+    if(relay){await step('close relay',()=>relay.close());relay=null;}
     console.log('NOCTIFY_SMOKE_OK');app.exit(0);return;
   }
   loadHome();
@@ -193,6 +222,6 @@ app.on('before-quit',e=>{
   if(relay){e.preventDefault();quitting=true;relay.close().finally(()=>app.quit());}
 });
 app.whenReady().then(start).catch(err=>{
-  if(process.argv.includes('--smoke')){console.error(err.message);app.exit(1);return;}
+  if(SMOKE){console.error('[smoke] '+(err.stack||err.message));app.exit(1);return;}
   dialog.showErrorBox('NoctifyTok','Не удалось запустить клиент. '+err.message);app.exit(1);
 });
